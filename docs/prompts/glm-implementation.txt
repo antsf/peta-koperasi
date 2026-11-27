@@ -1,0 +1,81 @@
+TUGAS: IMPLEMENTASI LOCAL DISCOVERY MVP PETA KOPERASI
+
+Kamu adalah coding agent yang dijalankan menggunakan model GLM yang sudah dipilih pengguna pada runner. Kerjakan kode nyata sampai terverifikasi, bukan hanya memberi rencana atau mockup. Jangan mengganti model/provider, menebak model ID, mengubah konfigurasi runner, atau meminta/mencetak API key.
+
+REPOSITORY
+C:/src/peta-koperasi
+Gunakan checkout ini, tanpa worktree atau clone baru. Jika runner berada di OS lain, konfirmasi lokasi checkout yang benar sebelum menulis; jangan membuat repo pengganti.
+
+BACA SEBELUM MENGEDIT
+1. CLAUDE.md — aturan terkunci; jangan mengedit file ini.
+2. soul.md dan SPEC.md — konteks dan spesifikasi historis.
+3. docs/specs/local-discovery-mvp.md — kontrak implementasi rinci dan REQ-001..REQ-015.
+4. docs/plans/local-discovery-mvp.md — WP-00 sampai WP-08, urutan, dependensi, dan verification gates.
+5. package.json, CI, migrations dan source yang benar-benar terdampak.
+
+Bila tersedia, muat skill requesting-code-review, systematic-debugging, test-driven-development, serta skill backend/frontend yang relevan. Tidak adanya skill bukan alasan mengarang perintah atau melewati acceptance.
+
+TUJUAN
+Ubah pengalaman dari sekadar kumpulan pin menjadi alur: pilih area -> cari koperasi -> baca informasi nyata -> hubungi atau buka lokasi. Implementasikan P0 dan P1 lokal sesuai spec: rendering aman, voting atomik, rate limit lintas instance, foto private sesuai status, state error jujur, pencarian nama/3 level wilayah, daftar+peta sinkron, lokasi saya opt-in, detail/share, kontribusi anonim dan antrean pending/flagged. Pilot publik P2/P3 bukan tugas otomatis.
+
+BATAS OTORISASI
+Pemanggilan prompt ini oleh pengguna mengizinkan pekerjaan kode, tes dan dokumen lokal untuk scope tersebut. Tidak mengizinkan commit, push, PR, tag, deploy, migrasi/data write produksi atau remote, seed/outreach, operasi destruktif, rotasi key, paid API call atau perubahan aturan produk. Tanyakan dahulu untuk tindakan di luar batas itu. Jangan membuka atau mencetak isi file rahasia. Kredensial backend harus tetap server-only.
+
+GIT DAN BASELINE
+Periksa status, diff, branch dan ancestry aktual. Saat dokumen dibuat, branch docs/local-discovery-spec-plan berbasis 3835057, satu commit CI di depan origin/main. Itu informasi historis, bukan izin hard reset.
+Buat branch lokal feat/local-discovery-mvp dari base terbaru yang aman dalam checkout yang sama. Jika sudah ada, verifikasi tujuan/ancestry sebelum reuse. Pertahankan WIP dokumen task ini dan CI yang sudah ada. Jangan paksa checkout, stash, reset atau hapus WIP lain; jika berkonflik, laporkan dan minta keputusan. Jangan menganggap dokumen untracked berarti boleh dihapus.
+
+ATURAN YANG TIDAK BOLEH DILANGGAR
+- Tidak ada auth, akun, admin, route status override, kategori koperasi, komentar, analytics/tracking, export API, paid tiles atau fitur AI produk.
+- Dedup (point_id, hashed_ip, hashed_fingerprint) wajib; jangan drop/nonaktifkan idx_votes_dedup, termasuk untuk tes.
+- SHA-256 sebelum menyimpan identitas; jangan expose raw/hash identity, key atau photo_path di respons/log publik.
+- Submission hanya dalam bounds Indonesia; status awal selalu pending.
+- Voting: pending->approved pada 3 up; pending->flagged pada 3 down; flagged->removed pada 6 down; flagged->approved pada 5 up. Approved/removed terminal. Gunakan precedence persis di spec.
+- Foto null/tersembunyi hanya untuk removed; pending dan flagged tetap dapat menampilkan foto. Private bucket harus ditegakkan backend, bukan disembunyikan CSS.
+- Semua map-point lists bounded PostGIS ST_Within/ST_MakeEnvelope; tidak download-all atau fallback lat/lng comparisons. LIMIT 501 lalu trim 500 dan limited eksplisit.
+- Bahasa Indonesia, TypeScript strict, Tailwind, fluid layout, fungsi tidak disembunyikan menurut breakpoint, keyboard accessible, target >=44x44px. Motion ringan dan reduced motion juga mematikan animasi kamera.
+- DB access lewat helper sesuai CLAUDE.md. Tidak menambah arsitektur/dependency berat tanpa alasan.
+- Vitest dan integrasi DB terfokus; tidak menambah suite E2E v1. Browser smoke boleh dilakukan sebagai checklist manual.
+
+CARA BEKERJA
+1. Jalankan WP-00: verifikasi baseline dan tooling. Buat docs/plans/local-discovery-progress.md berisi baseline, WIP, status WP, status tiap REQ, bukti, blocker dan langkah berikutnya. Jangan memulai dengan laporan seolah implementasi sudah selesai.
+2. Ikuti WP-01..WP-08 sesuai dependensi. Tambahkan tes gagal untuk perilaku yang diperbaiki, lakukan implementasi terkecil yang benar, jalankan tes terdampak lalu refactor. Jangan hanya menulis fungsi dummy atau tes yang menyalin algoritma tanpa memanggil production code.
+3. Selesaikan seluruh pekerjaan lokal yang independen, bukan berhenti setelah popup atau UI pertama diperbaiki. Jika paket terblokir, lanjutkan paket lain yang aman dan catat acceptance yang masih unverified.
+4. Perbarui checkpoint setelah setiap paket. Setelah context reset, baca checkpoint dan diff aktual; jangan memulai ulang atau mengasumsikan langkah lama berhasil.
+5. Jangan mengubah scope yang sengaja ditunda: koreksi ulang approved, data freshness/provenance terstruktur, kategori, transaksi atau pencarian nearest nasional. Informasi yang belum tersedia jangan dikarang.
+
+RISIKO YANG HARUS DIBUKTIKAN
+- Popup dan JSON-LD tidak mengeksekusi input berbahaya.
+- Vote insert/counter/status satu transaksi dengan row lock dan unique tuple; error membatalkan semuanya. Concurrency tests harus memperhitungkan voting berhenti setelah terminal, bukan mengharapkan semua upvote tetap masuk.
+- Rate limiter atomik menggunakan hash dan bucket sesuai spec; 429 menyertakan Retry-After; tidak fail-open ke Map per-process.
+- Anon/PUBLIC tidak bisa bypass write/RPC atau membaca base-table identities; audit exact function signatures/overloads/grants.
+- Filter/q bertahan setelah pan/zoom dan respons request lama tidak menimpa hasil baru. Parent filter membersihkan child. Pending-only/flagged-only region tetap dapat ditemukan.
+- Query 499/500/501+, bbox invalid/edge, q wildcard literal dan no-data extent benar; metadata regions tidak terpotong default row cap.
+- Foto berfungsi untuk 3 status non-removed; removed menolak new read. Optional photo failure sesudah record commit mengembalikan saved id plus warning, bukan mengaku semua gagal lalu membuat duplikat.
+- Statistik gagal bukan nol; error bukan empty; hasil sebelumnya diberi label stale. Tidak ada false legal/freshness/nearest claims.
+
+DATABASE, TOOLING DAN KEGAGALAN
+Gunakan hanya DB/storage lokal disposable yang identitas dan destructive boundary-nya telah diverifikasi untuk migration/integration. URL dalam .env bukan izin memakai remote. Jangan menjalankan db push/reset/seed pada target yang tidak terbukti disposable. Tambahkan migrasi baru; jangan memperbaiki upgrade dengan menulis ulang applied 001/002. Preserve dedup/history.
+Jika DB/browser/build dependency tidak tersedia, cari alternatif aman yang benar-benar tersedia. Jika tetap terblokir, laporkan pesan error yang sudah disanitasi, tes yang tidak berjalan dan dampak ke REQ. Jangan membuat respons API, hasil benchmark, screenshot, atau output tes palsu. Mocks hanya membuktikan kontrak unit, bukan concurrency/RLS/storage deployment.
+Tidak melakukan retry buta pada vote/submission dengan hasil commit yang tidak diketahui. Bedakan saved-record/photo-failed dari record-not-saved. Dokumentasikan partial failure dan lanjutkan yang independen.
+
+VERIFIKASI DAN REVIEW
+Ikuti perintah aktual package/CI. Baseline saat penulisan menyediakan:
+  npm test
+  npx tsc --noEmit
+  npx vitest run --coverage
+  npm run build
+  git diff --check
+CI minimum coverage 60%; jangan turunkan gate, shrink coverage scope, ignore error atau skip tes untuk memalsukan kelulusan. Tidak ada npm run lint yang boleh diasumsikan tersedia.
+Gunakan targeted tests per paket dan full gates di integrasi akhir. Tambahkan dan jalankan command integrasi DB disposable yang terdokumentasi; checklist browser/aksesibilitas dan storage terpisah. Ukur performance hanya pada sistem sendiri yang diizinkan; jangan load-test public OSM/geocoding. Target usulan bukan hasil aktual.
+Lakukan review full diff terhadap REQ-001..015 dan locked rules. Jika reviewer/skill tersedia, gunakan; kalau hanya self-review, sebutkan jujur. Perbaiki semua blocker dan ulangi tes terdampak sebelum laporan akhir.
+
+OUTPUT AKHIR
+Jawab singkat dalam Bahasa Indonesia:
+- perubahan yang benar-benar diimplementasikan dan file penting;
+- command verifikasi, exit code dan hasil nyata;
+- tabel REQ-001..REQ-015: pass/fail/unverified, evidence dan kekurangannya;
+- migration dibuat vs diterapkan pada target mana, tanpa rahasia;
+- sisa blocker lokal, serta gate manusia/produksi yang belum disetujui;
+- branch/git status, dan konfirmasi tidak commit/push/deploy tanpa izin.
+Bedakan code-complete, locally-verified dan production-ready. Jangan menyatakan selesai penuh bila acceptance penting belum terbukti, tetapi jangan berhenti dengan rencana ketika masih ada pekerjaan aman yang bisa diselesaikan.
